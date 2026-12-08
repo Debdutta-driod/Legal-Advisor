@@ -2,8 +2,8 @@
 
 Zero-trust, read-only Legal Advisor platform built with **FastAPI (Python)**, **React + TypeScript + Tailwind**, **PostgreSQL 16 + pgvector (Row-Level Security)**, **GCP Cloud KMS Envelope Encryption**, and **In-Region Vertex AI (Zero Data Retention)** pinned by court filing jurisdiction (`IN` / `EU` / `US`).
 
-- **Live Preview Hosting (GitHub Pages)**: https://debdutta-droid.github.io/lexvault-legal-advisor/
-- **Repository**: https://github.com/Debdutta-droid/lexvault-legal-advisor
+- **Live Preview Hosting (GitHub Pages)**: https://debdutta-driod.github.io/Legal-Advisor/
+- **Repository**: https://github.com/Debdutta-driod/Legal-Advisor
 
 > Note: The GitHub Pages link hosts the static Read-Only Advisor UI in preview mode (with built-in sample case data and simulated PII reveal / AI summary / opt-in case-study drawer). Production backend deployment uses GCP Cloud Run + Cloud SQL + Cloud KMS via `infra/terraform/`.
 
