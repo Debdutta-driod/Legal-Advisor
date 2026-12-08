@@ -101,3 +101,25 @@ export interface SimilarCaseStudiesResponse {
   disclaimer: string;
   response_ms: number;
 }
+
+export interface StatutePathwayItem {
+  provision_id: string;
+  problem_category: string;
+  act_name: string;
+  sections: string;
+  filing_forum: string;
+  limitation_period: string;
+  why_it_applies: string;
+  pre_filing_steps: string[];
+  relevance_score: number;
+  official_source_url: string;
+}
+
+export interface LegalPathwaysResponse {
+  residency: ResidencyRegion;
+  sanitized_problem_summary: string;
+  recommended_pathways: StatutePathwayItem[];
+  disclaimer: string;
+  pii_redacted: boolean;
+  response_ms: number;
+}

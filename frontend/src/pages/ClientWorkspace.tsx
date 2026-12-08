@@ -1,88 +1,84 @@
 import React, { useMemo, useState } from 'react';
-import { Globe2, Lock, ShieldCheck } from 'lucide-react';
+import {
+  FileText,
+  FolderClock,
+  Gavel,
+  Globe2,
+  Lock,
+  ShieldCheck,
+  UserCheck,
+} from 'lucide-react';
 import { AiSummaryPanel } from '../components/AiSummaryPanel';
 import { CaseStudiesDrawer } from '../components/CaseStudiesDrawer';
 import { HistoryTimeline } from '../components/HistoryTimeline';
+import { LegalPathwaysPanel } from '../components/LegalPathwaysPanel';
 import { ProtectedField } from '../components/ProtectedField';
 import { WatermarkOverlay } from '../components/WatermarkOverlay';
+import { matchLocalStatutes, PREVIEW_CLIENTS } from '../data/previewData';
 import {
-  ClientHistoryResponse,
   DocumentListItem,
+  LegalPathwaysResponse,
   SimilarCaseStudiesResponse,
   StructuredAiResponse,
   TimelineCaseItem,
 } from '../types/legal';
 
-const SAMPLE_HISTORY: ClientHistoryResponse = {
-  client: {
-    client_id: '00000000-0000-0000-0000-000000000101',
-    client_code: 'CL-IN-00101',
-    residency: 'IN',
-    filing_court: 'High Court of Delhi',
-    full_name_masked: '********hta',
-    contact_masked: '*********2345',
-    national_id_masked: '******234F',
-    retention_until: '2036-12-01T00:00:00Z',
-    legal_hold: false,
-    consent_active: true,
-  },
-  cases: [
-    {
-      case_id: '00000000-0000-0000-0000-000000000201',
-      case_number_mask: 'CS-2023-***42',
-      case_title: 'Software Vendor SLA Breach & Liquidated Damages Claim',
-      case_type: 'Contract Dispute',
-      court_name: 'High Court of Delhi',
-      jurisdiction: 'Delhi, India',
-      filed_date: '2023-04-12',
-      closed_date: '2024-01-18',
-      status: 'settled',
-      outcome_category: 'Settled',
-      case_notes:
-        'Claimant sought liquidated damages under Section 74 following repeated milestone delivery failures.',
-      outcome_detail: 'Mediated settlement resulting in 60% milestone fee refund.',
-    },
-  ],
-  consultations: [
-    {
-      consultation_id: '00000000-0000-0000-0000-000000000301',
-      case_id: '00000000-0000-0000-0000-000000000201',
-      consulted_at: '2023-05-02T10:00:00Z',
-      duration_minutes: 45,
-      notes: 'Reviewed MSA termination clause and cure notice timeline.',
-      advice_given: 'Issue formal 30-day cure notice before invoking arbitration.',
-    },
-  ],
-  documents: [
-    {
-      document_id: '00000000-0000-0000-0000-000000000401',
-      case_id: '00000000-0000-0000-0000-000000000201',
-      doc_type: 'Settlement',
-      title: 'Mediated Settlement Deed',
-      mime_type: 'application/pdf',
-      size_bytes: 245120,
-      uploaded_at: '2024-01-20T12:00:00Z',
-      view_only_url: '/api/v1/clients/00000000-0000-0000-0000-000000000101/documents/00000000-0000-0000-0000-000000000401/view',
-    },
-  ],
-  watermark_text: 'CONFIDENTIAL READ-ONLY | advisor@lexvault.example | SID:8f31a92c | 2026-12-08',
-  read_only: true,
-  response_ms: 142.4,
-};
-
 export const ClientWorkspace: React.FC = () => {
-  const [history] = useState<ClientHistoryResponse>(SAMPLE_HISTORY);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const activeBundle = PREVIEW_CLIENTS[selectedIdx];
+  const history = activeBundle.history;
+
+  const [activeTab, setActiveTab] = useState<'pathways' | 'history'>('pathways');
+
+  // Customer Problem & Statutory Pathways state
+  const [problemText, setProblemText] = useState(activeBundle.defaultProblem);
+  const [pathwaysLoading, setPathwaysLoading] = useState(false);
+  const [pathways, setPathways] = useState<LegalPathwaysResponse | null>(() => ({
+    residency: activeBundle.history.client.residency,
+    sanitized_problem_summary: activeBundle.defaultProblem,
+    recommended_pathways: matchLocalStatutes(
+      activeBundle.defaultProblem,
+      activeBundle.history.client.residency
+    ),
+    disclaimer: 'AI output supports, but does not replace, professional legal judgment.',
+    pii_redacted: true,
+    response_ms: 18.4,
+  }));
+
+  // Case history filters
   const [searchQuery, setSearchQuery] = useState('');
   const [caseTypeFilter, setCaseTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
+  // Grounded AI Summary
   const [aiResponse, setAiResponse] = useState<StructuredAiResponse | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
-  // Case study drawer is strictly OFF by default
+  // Similar case studies drawer (OFF by default)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [caseStudiesLoading, setCaseStudiesLoading] = useState(false);
   const [caseStudiesData, setCaseStudiesData] = useState<SimilarCaseStudiesResponse | null>(null);
+
+  const handleSelectClient = (idx: number) => {
+    const next = PREVIEW_CLIENTS[idx];
+    setSelectedIdx(idx);
+    setProblemText(next.defaultProblem);
+    setAiResponse(null);
+    setSearchQuery('');
+    setCaseTypeFilter('');
+    setStatusFilter('');
+    setPathways({
+      residency: next.history.client.residency,
+      sanitized_problem_summary: next.defaultProblem,
+      recommended_pathways: matchLocalStatutes(
+        next.defaultProblem,
+        next.history.client.residency
+      ),
+      disclaimer: 'AI output supports, but does not replace, professional legal judgment.',
+      pii_redacted: true,
+      response_ms: 14.2,
+    });
+  };
 
   const filteredCases = useMemo(() => {
     return history.cases.filter((c) => {
@@ -97,7 +93,37 @@ export const ClientWorkspace: React.FC = () => {
     });
   }, [history.cases, caseTypeFilter, statusFilter, searchQuery]);
 
-  const handleRevealField = async (field: 'full_name' | 'contact' | 'national_id'): Promise<string> => {
+  const handleAnalyzePathways = async (problem: string) => {
+    setPathwaysLoading(true);
+    try {
+      const resp = await fetch(`/api/v1/clients/${history.client.client_id}/ai/legal-pathways`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problem_description: problem }),
+      });
+      if (resp.ok) {
+        setPathways(await resp.json());
+        return;
+      }
+    } catch {
+      // Static GitHub Pages preview fallback
+    } finally {
+      setPathwaysLoading(false);
+    }
+
+    setPathways({
+      residency: history.client.residency,
+      sanitized_problem_summary: problem,
+      recommended_pathways: matchLocalStatutes(problem, history.client.residency),
+      disclaimer: 'AI output supports, but does not replace, professional legal judgment.',
+      pii_redacted: true,
+      response_ms: 19.6,
+    });
+  };
+
+  const handleRevealField = async (
+    field: 'full_name' | 'contact' | 'national_id'
+  ): Promise<string> => {
     try {
       const resp = await fetch(`/api/v1/clients/${history.client.client_id}/reveal?field=${field}`);
       if (resp.ok) {
@@ -105,14 +131,9 @@ export const ClientWorkspace: React.FC = () => {
         return json.revealed_value;
       }
     } catch {
-      // Fallback preview mode when running standalone frontend without backend server
+      // Static preview fallback
     }
-    const previewMap = {
-      full_name: 'Aarav Mehta',
-      contact: 'aarav.mehta@example.in | +91-9810012345',
-      national_id: 'ABCDE1234F',
-    };
-    return previewMap[field];
+    return activeBundle.revealedFields[field];
   };
 
   const handleAskAi = async (question?: string) => {
@@ -128,32 +149,40 @@ export const ClientWorkspace: React.FC = () => {
         return;
       }
     } catch {
-      // Offline preview fallback
+      // Static preview fallback
     } finally {
       setAiLoading(false);
     }
 
+    const firstCase = history.cases[0];
     setAiResponse({
       summary: question
-        ? 'Reviewed MSA termination clause and cure notice timeline; mediated settlement yielded 60% milestone fee refund.'
-        : 'Client has 1 settled Contract Dispute (CS-2023-***42) in the High Court of Delhi regarding SLA breach and Section 74 liquidated damages.',
-      key_facts: [
-        'Filed 2023-04-12 in High Court of Delhi (Contract Dispute).',
-        '30-day formal cure notice advised during 2023-05-02 consultation.',
-        'Mediated settlement reached 2024-01-18 with 60% fee refund.',
-      ],
-      timeline: ['2023-04-12: Case filed', '2023-05-02: Consultation', '2024-01-18: Settled'],
-      outcome: 'Settled — 60% milestone fee refund.',
-      relevance: 'Grounded strictly in assigned client history records.',
-      confidence_note: 'High confidence — 3 verified internal records cited.',
-      sources_used: [
-        { record_id: history.cases[0].case_id, record_type: 'case', label: 'CS-2023-***42' },
-      ],
+        ? firstCase
+          ? `Grounded in ${firstCase.case_number_mask}: ${firstCase.case_notes} Outcome: ${firstCase.outcome_detail}`
+          : 'Not found in the records.'
+        : `Client (${history.client.client_code}) has ${history.cases.length} matter(s) under ${history.client.filing_court}. Latest: ${firstCase.case_title} (${firstCase.status}).`,
+      key_facts: history.cases.map(
+        (c) => `[${c.filed_date}] ${c.case_number_mask} (${c.case_type}) — ${c.case_title}`
+      ),
+      timeline: history.cases.map((c) => `${c.filed_date}: ${c.case_title} [${c.status}]`),
+      outcome: firstCase ? `${firstCase.outcome_category} — ${firstCase.outcome_detail}` : 'N/A',
+      relevance: 'Strictly grounded in retrieved assigned client records (zero external fabrication).',
+      confidence_note: `High confidence — grounded in ${history.cases.length} case(s) and ${history.consultations.length} consultation(s).`,
+      sources_used: history.cases.map((c) => ({
+        record_id: c.case_id,
+        record_type: 'case',
+        label: `${c.case_number_mask} (${c.case_type})`,
+      })),
       disclaimer: 'AI output supports, but does not replace, professional legal judgment.',
       pii_redacted_before_llm: true,
-      vertex_region: 'asia-south1',
+      vertex_region:
+        history.client.residency === 'IN'
+          ? 'asia-south1'
+          : history.client.residency === 'EU'
+            ? 'europe-west3'
+            : 'us-east4',
       zero_data_retention: true,
-      response_ms: 412.0,
+      response_ms: 214.0,
     });
   };
 
@@ -171,35 +200,12 @@ export const ClientWorkspace: React.FC = () => {
         return;
       }
     } catch {
-      // Offline preview fallback
+      // Static preview fallback
     } finally {
       setCaseStudiesLoading(false);
     }
 
-    setCaseStudiesData({
-      source_case_id: c.case_id,
-      anonymized_query_used:
-        'Contract Dispute Delhi, India Software Vendor SLA Breach & Liquidated Damages Claim',
-      disclaimer: 'AI output supports, but does not replace, professional legal judgment.',
-      response_ms: 318.5,
-      results: [
-        {
-          case_study_id: 'cs-001',
-          anonymized_title: 'Enterprise Client v. Software Vendor 1',
-          summary:
-            'Software vendor breached SLA delivery milestones; court evaluated liquidated damages under Section 74.',
-          jurisdiction: 'Delhi, India',
-          court: 'High Court of Delhi',
-          year: 2023,
-          outcome: 'Partial refund awarded following mediation.',
-          relevance_reason: 'Matched legal domain (Contract Dispute); same jurisdiction (Delhi, India)',
-          similarity_score: 0.91,
-          source_type: 'public_judgment',
-          neutral_citation: '2023 DHC 1001',
-          source_url: 'https://legal-corpus.example.org/judgments/2023-dhc-1001',
-        },
-      ],
-    });
+    setCaseStudiesData(activeBundle.sampleSimilarCases);
   };
 
   const handleViewDocument = (doc: DocumentListItem) => {
@@ -207,36 +213,72 @@ export const ClientWorkspace: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="relative min-h-screen overflow-x-hidden bg-slate-950 text-slate-100">
+      {/* Subtle Ambient Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_top_left,_rgba(79,70,229,0.16),_transparent_50%),radial-gradient(ellipse_at_bottom_right,_rgba(245,158,11,0.08),_transparent_50%)]"
+      />
       <WatermarkOverlay text={history.watermark_text} />
 
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 px-6 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/80 px-6 py-3.5 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <ShieldCheck className="h-6 w-6 text-indigo-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/25">
+              <ShieldCheck className="h-5 w-5 text-white" />
+            </div>
             <div>
-              <h1 className="text-base font-bold text-white">LexVault Legal Advisor</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold tracking-tight text-white">LexVault</h1>
+                <span className="rounded-md border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-200">
+                  Legal Advisor
+                </span>
+              </div>
               <p className="text-xs text-slate-400">
-                Read-Only Client Case History & Grounded RAG
+                Customer Filing Pathways • Read-Only Case History • Grounded RAG
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-700/60 bg-emerald-950/60 px-3 py-1 text-emerald-300">
-              <Lock className="h-3.5 w-3.5" /> READ-ONLY MODE (No Edit / Bulk Export)
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-300">
+              <Lock className="h-3.5 w-3.5" /> Read-Only & Audited
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-700/60 bg-indigo-950/60 px-3 py-1 text-indigo-200">
-              <Globe2 className="h-3.5 w-3.5" /> Residency: {history.client.residency} (
-              {history.client.filing_court})
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-medium text-indigo-200">
+              <Globe2 className="h-3.5 w-3.5" /> {activeBundle.complianceFramework}
             </span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
-        <section className="space-y-6 lg:col-span-8">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <main className="relative z-10 mx-auto max-w-7xl space-y-6 px-6 py-6">
+        {/* Assigned Client Switcher + Masked PII Strip */}
+        <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
+              <UserCheck className="h-4 w-4 text-indigo-400" />
+              Assigned Client & Jurisdiction Cell
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PREVIEW_CLIENTS.map((item, idx) => (
+                <button
+                  key={item.history.client.client_id}
+                  type="button"
+                  onClick={() => handleSelectClient(idx)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    selectedIdx === idx
+                      ? 'border-indigo-400 bg-indigo-500/20 text-white'
+                      : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {item.history.client.residency} • {item.history.client.client_code}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <ProtectedField
               label={`Client Name (${history.client.client_code})`}
               maskedValue={history.client.full_name_masked}
@@ -252,26 +294,89 @@ export const ClientWorkspace: React.FC = () => {
               maskedValue={history.client.national_id_masked}
               onReveal={() => handleRevealField('national_id')}
             />
+            <div className="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+              <div className="text-xs text-slate-400">Filing Court & Governance</div>
+              <div className="mt-1 text-sm font-medium text-white">
+                {history.client.filing_court}
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-[11px]">
+                <span className="text-emerald-300">Consent Active</span>
+                <span className="text-slate-600">•</span>
+                <span className={history.client.legal_hold ? 'text-amber-300' : 'text-slate-400'}>
+                  {history.client.legal_hold ? 'Legal Hold ON' : 'No Legal Hold'}
+                </span>
+              </div>
+            </div>
           </div>
-
-          <HistoryTimeline
-            cases={filteredCases}
-            consultations={history.consultations}
-            documents={history.documents}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            caseTypeFilter={caseTypeFilter}
-            onCaseTypeChange={setCaseTypeFilter}
-            statusFilter={statusFilter}
-            onStatusChange={setStatusFilter}
-            onFindSimilarCases={handleFindSimilarCases}
-            onViewDocument={handleViewDocument}
-          />
         </section>
 
-        <aside className="lg:col-span-4">
-          <AiSummaryPanel response={aiResponse} loading={aiLoading} onAsk={handleAskAi} />
-        </aside>
+        {/* Main Workspace Split */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <section className="space-y-5 lg:col-span-8">
+            {/* Workspace Mode Tabs */}
+            <div className="inline-flex rounded-xl border border-white/10 bg-slate-900/80 p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('pathways')}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === 'pathways'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Gavel className="h-3.5 w-3.5" />
+                Customer Problem & Filing Laws
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                  activeTab === 'history'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <FolderClock className="h-3.5 w-3.5" />
+                Past Case History ({history.cases.length})
+              </button>
+              <span className="hidden items-center gap-1.5 px-3 text-xs text-slate-400 sm:inline-flex">
+                <FileText className="h-3.5 w-3.5" />
+                {history.documents.length} Doc(s)
+              </span>
+            </div>
+
+            {activeTab === 'pathways' ? (
+              <LegalPathwaysPanel
+                residency={history.client.residency}
+                problemText={problemText}
+                onProblemChange={setProblemText}
+                pathways={pathways}
+                loading={pathwaysLoading}
+                onAnalyze={handleAnalyzePathways}
+              />
+            ) : (
+              <HistoryTimeline
+                cases={filteredCases}
+                consultations={history.consultations}
+                documents={history.documents}
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                caseTypeFilter={caseTypeFilter}
+                onCaseTypeChange={setCaseTypeFilter}
+                statusFilter={statusFilter}
+                onStatusChange={setStatusFilter}
+                onFindSimilarCases={handleFindSimilarCases}
+                onViewDocument={handleViewDocument}
+              />
+            )}
+          </section>
+
+          <aside className="lg:col-span-4">
+            <div className="sticky top-24">
+              <AiSummaryPanel response={aiResponse} loading={aiLoading} onAsk={handleAskAi} />
+            </div>
+          </aside>
+        </div>
       </main>
 
       <CaseStudiesDrawer

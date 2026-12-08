@@ -21,7 +21,7 @@ export const AiSummaryPanel: React.FC<AiSummaryPanelProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-4">
+    <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-5 shadow-xl backdrop-blur-xl">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Bot className="h-5 w-5 text-indigo-400" />

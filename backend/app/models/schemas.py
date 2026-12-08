@@ -161,3 +161,35 @@ class AdvisorAssignmentResponse(BaseModel):
     client_id: uuid.UUID
     is_active: bool
     assigned_at: datetime
+
+
+class LegalPathwaysRequest(BaseModel):
+    problem_description: str = Field(
+        ...,
+        min_length=10,
+        max_length=2000,
+        description="Customer problem description (scrubbed before analysis).",
+    )
+    case_type_hint: str | None = Field(default=None, max_length=120)
+
+
+class StatutePathwayItem(BaseModel):
+    provision_id: str
+    problem_category: str
+    act_name: str
+    sections: str
+    filing_forum: str
+    limitation_period: str
+    why_it_applies: str
+    pre_filing_steps: list[str]
+    relevance_score: float
+    official_source_url: str
+
+
+class LegalPathwaysResponse(BaseModel):
+    residency: ResidencyRegion
+    sanitized_problem_summary: str
+    recommended_pathways: list[StatutePathwayItem]
+    disclaimer: str = LEGAL_DISCLAIMER
+    pii_redacted: bool = True
+    response_ms: float

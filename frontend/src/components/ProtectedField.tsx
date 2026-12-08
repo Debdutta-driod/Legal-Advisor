@@ -38,7 +38,7 @@ export const ProtectedField: React.FC<ProtectedFieldProps> = ({
 
   return (
     <div
-      className="protected-surface rounded-lg border border-slate-800 bg-slate-900/70 p-3"
+      className="protected-surface rounded-xl border border-white/10 bg-slate-950/60 p-3"
       onCopy={(e) => e.preventDefault()}
     >
       <div className="flex items-center justify-between text-xs text-slate-400">

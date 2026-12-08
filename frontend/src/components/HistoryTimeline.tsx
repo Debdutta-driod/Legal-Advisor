@@ -36,7 +36,7 @@ export const HistoryTimeline: React.FC<HistoryTimelineProps> = ({
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* Search & Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-slate-900/75 p-4 backdrop-blur-xl md:grid-cols-3">
         <div className="relative">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -44,23 +44,24 @@ export const HistoryTimeline: React.FC<HistoryTimelineProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search cases, notes, courts..."
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-slate-950/80 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-400 focus:outline-none"
           />
         </div>
         <select
           value={caseTypeFilter}
           onChange={(e) => onCaseTypeChange(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 focus:border-indigo-400 focus:outline-none"
         >
           <option value="">All Case Types</option>
           <option value="Contract Dispute">Contract Dispute</option>
+          <option value="Consumer / Commercial">Consumer / Commercial</option>
+          <option value="Data Privacy">Data Privacy</option>
           <option value="Employment">Employment</option>
-          <option value="Intellectual Property">Intellectual Property</option>
         </select>
         <select
           value={statusFilter}
           onChange={(e) => onStatusChange(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-indigo-500 focus:outline-none"
+          className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-slate-100 focus:border-indigo-400 focus:outline-none"
         >
           <option value="">All Statuses</option>
           <option value="open">Open</option>
